@@ -20,6 +20,9 @@ class Job
     public array $aliases = [];
     public array $propertyStores = [];
 
+    // The quoted aliases of the joins that have one, by alias
+    public array $joinAliases = [];
+
     // How many related-rows subqueries the query has so far, so that each gets an alias of its own
     public int $subqueryCount = 0;
 
@@ -31,8 +34,12 @@ class Job
     {
     }
 
-    public function storeForProperty(string|null $entity, string $propertyName): string
+    public function storeForProperty(string|null $entity, string $propertyName, string|null $joinAlias = null): string
     {
+        if ($joinAlias !== null) {
+            return $this->joinAliases[$joinAlias];
+        }
+
         if ($entity !== null && $entity !== $this->mainEntity) {
             return $this->stores[$entity];
         }

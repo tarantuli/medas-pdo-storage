@@ -35,7 +35,7 @@ readonly class RelationsProcessor
     {
         foreach ($relations as $relation) {
             if ($relation instanceof Join) {
-                $job->stores[$relation->targetEntity] = $this->targetStore($job, $relation);
+                $this->register($job, $relation, $this->targetStore($job, $relation));
             }
         }
     }
@@ -46,16 +46,17 @@ readonly class RelationsProcessor
         foreach ($relations as $relation) {
             if ($relation instanceof Join) {
                 $targetStore = $this->targetStore($job, $relation);
-                $job->stores[$relation->targetEntity] = $targetStore;
+                $joinedName = $this->register($job, $relation, $targetStore);
 
                 $job->query .= $this->joinKeyword($relation)
                     . $targetStore
+                    . ($joinedName === $targetStore ? '' : ' as ' . $joinedName)
                     . ' on ('
                     . $job->stores[$job->mainEntity]
                     . '.'
                     . $job->driverHandler->quote($job->database, $relation->sourceProperty)
                     . ' = '
-                    . $targetStore
+                    . $joinedName
                     . '.'
                     . $job->driverHandler->quote($job->database, $relation->targetProperty)
                     . ')';
@@ -74,6 +75,21 @@ readonly class RelationsProcessor
         $database = $this->storageManager->byName($targetEntity->storage);
 
         return $job->driverHandler->quote($database, $targetEntity->store);
+    }
+
+    // The name the joined store goes by in the query: its alias if it has one, otherwise its own name
+    private function register(Job $job, Join $relation, string $targetStore): string
+    {
+        if ($relation->alias === null) {
+            $job->stores[$relation->targetEntity] = $targetStore;
+
+            return $targetStore;
+        }
+
+        $quotedAlias = $job->driverHandler->quote($job->database, $relation->alias);
+        $job->joinAliases[$relation->alias] = $quotedAlias;
+
+        return $quotedAlias;
     }
 
     // A subclass of Join must not fall back to the inner join: it would silently drop rows the caller asked to keep
