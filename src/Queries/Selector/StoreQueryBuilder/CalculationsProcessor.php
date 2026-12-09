@@ -94,7 +94,7 @@ readonly class CalculationsProcessor
         $direction = ' ' . SortingProcessor::SORTING_DIRECTIONS[$sort->direction->name];
 
         if ($sort->operant instanceof Property) {
-            return $this->operantToQuery($job, $sort->operant) . $direction;
+            return $this->emptyLast($this->operantToQuery($job, $sort->operant)) . $direction;
         }
 
         if ($sort->operant instanceof Value) {
@@ -106,10 +106,20 @@ readonly class CalculationsProcessor
         }
 
         if ($sort->operant instanceof DerivedValue) {
-            return $this->operantToQuery($job, $sort->operant) . $direction;
+            return $this->emptyLast($this->operantToQuery($job, $sort->operant)) . $direction;
         }
 
         throw new UnhandledSortType($sort);
+    }
+
+    // Rows without a value come last, whichever way the column is sorted: an empty due
+    // date or end date is "none", not "the earliest". The databases differ (MySQL and
+    // SQLite put nulls first ascending, last descending), so it is said explicitly, in a
+    // form both understand: false (0) before true (1). A trusted literal value is left
+    // as written.
+    private function emptyLast(string $expression): string
+    {
+        return $expression . ' is null, ' . $expression;
     }
 
     /** @param Calculation[]|Calculation $calculations */

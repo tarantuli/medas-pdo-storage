@@ -16,7 +16,9 @@ use Medas\EntityManager\Selector\{
     Conditions\WhereIsNull,
     Operants\Argument,
     Operants\Property,
-    Operants\Value
+    Operants\Value,
+    Sorting\SortBy,
+    Sorting\SortDirection
 };
 use Medas\PdoStorage\Queries\Selector\StoreQueryBuilder\{CalculationsProcessor, Job};
 use Medas\PdoStorageTest\MockUps\{MockUpDatabase, MockupDriverHandler};
@@ -191,6 +193,29 @@ class CalculationsProcessorTest extends TestCase
 
         self::assertEquals(':c0', $job->currentCalculation);
         self::assertEquals(['c0' => 'none'], $job->foundConstants);
+    }
+
+    // Rows without a value come last in both directions; a trusted literal is left as
+    // written.
+    public function testASortPutsEmptyValuesLast(): void
+    {
+        $job = $this->createJob();
+        $processor = service(CalculationsProcessor::class);
+
+        self::assertSame(
+            'entities.`dueDate` is null, entities.`dueDate` asc',
+            $processor->sortPart($job, SortBy::c(Property::c('dueDate')))
+        );
+
+        self::assertSame(
+            'entities.`dueDate` is null, entities.`dueDate` desc',
+            $processor->sortPart($job, SortBy::c(Property::c('dueDate'), SortDirection::DESC))
+        );
+
+        self::assertSame(
+            '1 asc',
+            $processor->sortPart($job, SortBy::c(Value::c('1', isTrusted: true)))
+        );
     }
 
     private function createJob(): Job
